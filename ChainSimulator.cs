@@ -1,0 +1,75 @@
+using System;
+using System.Diagnostics;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using ReLogic.Content;
+using Terraria;
+using Terraria.ModLoader;
+
+namespace Chained;
+
+public class ChainSimulator : ModSystem {
+    private readonly long startTime = Stopwatch.GetTimestamp();
+    private Asset<Texture2D> parallelLinkTexture = null;
+    private Asset<Texture2D> orthogonalLinkTexture = null;
+    private Link[] links = null;
+    private int stepCount = 0;
+
+    private void CreateChain(Vector2 startPosition, Vector2 endPosition) {
+        const int count = 10;
+        const float step = 1.0f / count;
+
+        links = new Link[count];
+
+        for (int i = 0; i < count; i++) {
+            float t = i * step;
+            links[i] = new Link(new Vector2(startPosition.X + ((endPosition.X - startPosition.X) * t), startPosition.Y + ((endPosition.Y - startPosition.Y) * t)));
+        }
+    }
+
+    private void Step() {
+        for (int i = 1; i < links.Length; i++) {
+            links[i].StepVelocity(links[i - 1], i == links.Length - 1 ? null : links[i + 1]);
+        }
+
+        foreach (Link link in links) {
+            link.StepPosition();
+        }
+
+        stepCount++;
+    }
+
+    private void Simulate() {
+        const float nanoSecondsPerSecond = 1e9f;
+        const float stepsPerSecond = 240.0f;
+        const float stepsPerNanosecond = stepsPerSecond / nanoSecondsPerSecond;
+        int stepsToSimulate = (int) (Stopwatch.GetElapsedTime(startTime).TotalNanoseconds * stepsPerNanosecond) - stepCount;
+
+        for (int i = 0; i < stepsToSimulate; i++) {
+            Step();
+        }
+    }
+
+    public override void Load() {
+        parallelLinkTexture = Mod.Assets.Request<Texture2D>("Assets/Textures/ParallelLink");
+        orthogonalLinkTexture = Mod.Assets.Request<Texture2D>("Assets/Textures/OrthogonalLink");
+    }
+
+    public override void OnWorldLoad() {
+        CreateChain(new Vector2(33800.0f, 4200.0f), new Vector2(34120.0f, 4200.0f));
+    }
+
+    public override void PostDrawTiles() {
+        Simulate();
+        Main.spriteBatch.Begin(SpriteSortMode.BackToFront, BlendState.AlphaBlend);
+
+        for (int i = 0; i < links.Length - 1; i++) {
+            bool isParallel = i % 2 == 0;
+            float layerDepth = (isParallel ? i + 1.0f : i - 1.0f) / links.Length;
+
+            links[i].Draw(isParallel ? parallelLinkTexture.Value : orthogonalLinkTexture.Value, links[i + 1], layerDepth);
+        }
+
+        Main.spriteBatch.End();
+    }
+}
