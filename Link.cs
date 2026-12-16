@@ -35,7 +35,15 @@ public class Link(KinematicQuantities kinematicQuantities) {
         float height = texture.Height * (WIDTH / texture.Width);
         Rectangle bounds = new((int) Position.X, (int) Position.Y, (int) WIDTH, (int) height);
         Color color = Lighting.GetColor(Position.ToTileCoordinates()).MultiplyRGB(OverextendedColor(previous, next));
-        float rotation = Position.AngleTo(next == null ? previous.Position : next.Position);
+        float rotation = 0;
+
+        if (previous != null && next != null) {
+            rotation = previous.Position.AngleTo(next.Position);
+        }
+        else if (previous != null || next != null) {
+            rotation = Position.AngleTo(previous == null ? next.Position : previous.Position);
+        }
+
         Vector2 origin = new(texture.Width / 2.0f, texture.Height / 2.0f);
 
         Main.spriteBatch.Draw(texture, bounds, null, color, rotation, origin, SpriteEffects.None, layerDepth);
