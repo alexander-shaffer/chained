@@ -76,9 +76,10 @@ public class ChainSimulator : ModSystem {
         for (int i = 0; i < links.Length; i++) {
             bool isParallel = i % 2 == 0;
             float layerDepth = (isParallel ? i + 1.0f : i - 1.0f) / links.Length;
-            Link next = i == links.Length - 1 ? links[i - 1] : links[i + 1];
+            Link previous = i == 0 ? null : links[i - 1];
+            Link next = i == links.Length - 1 ? null : links[i + 1];
 
-            links[i].Draw(isParallel ? parallelLinkTexture.Value : orthogonalLinkTexture.Value, next, layerDepth);
+            links[i].Draw(isParallel ? parallelLinkTexture.Value : orthogonalLinkTexture.Value, previous, next, layerDepth);
         }
 
         Main.spriteBatch.End();

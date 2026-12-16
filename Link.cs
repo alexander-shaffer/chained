@@ -30,14 +30,18 @@ public class Link(KinematicQuantities kinematicQuantities) {
         Position += Velocity;
     }
 
-    public void Draw(Texture2D texture, Link next, float layerDepth) {
+    public void Draw(Texture2D texture, Link? previous, Link? next, float layerDepth) {
         float height = texture.Height * (WIDTH / texture.Width);
         Rectangle bounds = new((int) Position.X, (int) Position.Y, (int) WIDTH, (int) height);
-        Color color = Lighting.GetColor(Position.ToTileCoordinates());
-        float rotation = Position.AngleTo(next.Position);
+        Color color = Lighting.GetColor(Position.ToTileCoordinates()).MultiplyRGB(OverextendedColor(previous, next));
+        float rotation = Position.AngleTo(next == null ? previous.Position : next.Position);
         Vector2 origin = new(texture.Width / 2.0f, texture.Height / 2.0f);
 
         Main.spriteBatch.Draw(texture, bounds, null, color, rotation, origin, SpriteEffects.None, layerDepth);
+    }
+
+    private float DistanceOverextended(Link? link) {
+        return link == null ? 0.0f : Math.Max(0.0f, Position.Distance(link.Position) - (WIDTH / 2.0f));
     }
 
     private Vector2 AccelerationFrom(Link? link) {
@@ -45,11 +49,15 @@ public class Link(KinematicQuantities kinematicQuantities) {
             return Vector2.Zero;
         }
 
-        const float activationDistance = WIDTH / 2.0f;
-        float pixelsPastActivationDistance = Math.Max(0.0f, Position.Distance(link.Position) - activationDistance);
         const float accelerationPerPixel = 0.2f;
-        float acceleration = pixelsPastActivationDistance * accelerationPerPixel;
+        float acceleration = DistanceOverextended(link) * accelerationPerPixel;
         return (link.Position - Position).SafeNormalize(Vector2.Zero) * acceleration;
+    }
+
+    private Color OverextendedColor(Link? previous, Link? next) {
+        float greatestDistanceOverextended = Math.Max(DistanceOverextended(previous), DistanceOverextended(next));
+        float red = Math.Min(greatestDistanceOverextended / (WIDTH / 2.0f), 1.0f);
+        return new(1.0f, 1.0f - red, 1.0f - red);
     }
 
     private Vector2 Position { get => kinematicQuantities.Position; set => kinematicQuantities.Position = value; }
