@@ -11,5 +11,4 @@ public class PlayerKinematicQuantities(Player player) : KinematicQuantities(Visu
     private readonly Player player = player;
 
     public override Vector2 Position { get => VisualCenter(player); set { } }
-    public override Vector2 Velocity { get => player.velocity; set => player.velocity = value; }
 }

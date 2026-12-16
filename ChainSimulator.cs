@@ -12,6 +12,7 @@ public class ChainSimulator : ModSystem {
     private Asset<Texture2D> parallelLinkTexture = null;
     private Asset<Texture2D> orthogonalLinkTexture = null;
     private Link[] links = null;
+    private Link playerLink = null;
     private long startTime = 0;
     private int stepCount = 0;
 
@@ -30,12 +31,25 @@ public class ChainSimulator : ModSystem {
                 new KinematicQuantities(new Vector2(x, y));
 
             links[i] = new Link(kinematicQuantities);
+
+            if (i == count - 1) {
+                playerLink = links[i];
+            }
         }
     }
 
     private void Step() {
+        float greatestOverextendedRatio = 0.0f;
+
         for (int i = 1; i < links.Length; i++) {
-            links[i].StepVelocity(links[i - 1], i == links.Length - 1 ? null : links[i + 1]);
+            float overextendedRatio = links[i].StepVelocity(links[i - 1], i == links.Length - 1 ? null : links[i + 1]);
+            greatestOverextendedRatio = Math.Max(greatestOverextendedRatio, overextendedRatio);
+        }
+
+        const float threshold = 0.5f;
+
+        if (greatestOverextendedRatio > threshold) {
+            Main.LocalPlayer.velocity += playerLink.Velocity * (greatestOverextendedRatio - threshold) / (1.0f - threshold);
         }
 
         foreach (Link link in links) {

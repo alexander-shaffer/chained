@@ -4,5 +4,5 @@ namespace Chained;
 
 public class KinematicQuantities(Vector2 position) {
     public virtual Vector2 Position { get; set; } = position;
-    public virtual Vector2 Velocity { get; set; }
+    public Vector2 Velocity { get; set; }
 }
