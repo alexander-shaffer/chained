@@ -9,10 +9,10 @@ using Terraria.ModLoader;
 namespace Chained;
 
 public class ChainSimulator : ModSystem {
-    private readonly long startTime = Stopwatch.GetTimestamp();
     private Asset<Texture2D> parallelLinkTexture = null;
     private Asset<Texture2D> orthogonalLinkTexture = null;
     private Link[] links = null;
+    private long startTime = 0;
     private int stepCount = 0;
 
     private void CreateChain(Vector2 startPosition, Vector2 endPosition) {
@@ -57,11 +57,15 @@ public class ChainSimulator : ModSystem {
 
     public override void OnWorldLoad() {
         CreateChain(new Vector2(33800.0f, 4200.0f), new Vector2(34120.0f, 4200.0f));
+        startTime = Stopwatch.GetTimestamp();
+        stepCount = 0;
     }
 
     public override void PostDrawTiles() {
         Simulate();
-        Main.spriteBatch.Begin(SpriteSortMode.BackToFront, BlendState.AlphaBlend);
+
+        Main.spriteBatch.Begin(SpriteSortMode.BackToFront, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer,
+            null, Matrix.CreateTranslation(-Main.screenPosition.X, -Main.screenPosition.Y, 0.0f) * Main.GameViewMatrix.TransformationMatrix);
 
         for (int i = 0; i < links.Length - 1; i++) {
             bool isParallel = i % 2 == 0;

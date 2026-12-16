@@ -6,7 +6,7 @@ using Terraria;
 namespace Chained;
 
 public class Link(Vector2 position) {
-    private const int WIDTH = 64;
+    private const float WIDTH = 64.0f;
     private Vector2 position = position;
     private Vector2 velocity = Vector2.Zero;
 
@@ -26,9 +26,8 @@ public class Link(Vector2 position) {
     }
 
     public void Draw(Texture2D texture, Link next, float layerDepth) {
-        Vector2 screenPosition = position - Main.screenPosition;
-        float height = texture.Height * ((float) WIDTH / texture.Width);
-        Rectangle bounds = new((int) screenPosition.X, (int) screenPosition.Y, WIDTH, (int) height);
+        float height = texture.Height * (WIDTH / texture.Width);
+        Rectangle bounds = new((int) position.X, (int) position.Y, (int) WIDTH, (int) height);
         float rotation = position.AngleTo(next.position);
         Vector2 origin = new(0.0f, texture.Height / 2.0f);
 
