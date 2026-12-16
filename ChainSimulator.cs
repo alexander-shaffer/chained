@@ -16,7 +16,7 @@ public class ChainSimulator : ModSystem {
     private int stepCount = 0;
 
     private void CreateChain(Vector2 startPosition, Vector2 endPosition) {
-        const int count = 10;
+        const int count = 20;
         const float step = 1.0f / count;
 
         links = new Link[count];
