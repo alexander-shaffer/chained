@@ -7,6 +7,7 @@ namespace Chained;
 
 public class Link(KinematicQuantities kinematicQuantities) {
     private const float WIDTH = 32.0f;
+    private const float MAX_DISTANCE_OVEREXTENDED = WIDTH * 0.35f;
     private readonly KinematicQuantities kinematicQuantities = kinematicQuantities;
 
     public void StepVelocity(Link? previous, Link? next) {
@@ -56,7 +57,7 @@ public class Link(KinematicQuantities kinematicQuantities) {
 
     private Color OverextendedColor(Link? previous, Link? next) {
         float greatestDistanceOverextended = Math.Max(DistanceOverextended(previous), DistanceOverextended(next));
-        float red = Math.Min(greatestDistanceOverextended / (WIDTH / 2.0f), 1.0f);
+        float red = Math.Min(greatestDistanceOverextended / MAX_DISTANCE_OVEREXTENDED, 1.0f);
         return new(1.0f, 1.0f - red, 1.0f - red);
     }
 
