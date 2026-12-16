@@ -16,14 +16,20 @@ public class ChainSimulator : ModSystem {
     private int stepCount = 0;
 
     private void CreateChain(Vector2 startPosition, Vector2 endPosition) {
-        const int count = 20;
+        const int count = 15;
         const float step = 1.0f / count;
 
         links = new Link[count];
 
         for (int i = 0; i < count; i++) {
             float t = i * step;
-            links[i] = new Link(new Vector2(startPosition.X + ((endPosition.X - startPosition.X) * t), startPosition.Y + ((endPosition.Y - startPosition.Y) * t)));
+            float x = startPosition.X + ((endPosition.X - startPosition.X) * t);
+            float y = startPosition.Y + ((endPosition.Y - startPosition.Y) * t);
+
+            KinematicQuantities kinematicQuantities = i == count - 1 ? new PlayerKinematicQuantities(Main.LocalPlayer) :
+                new KinematicQuantities(new Vector2(x, y));
+
+            links[i] = new Link(kinematicQuantities);
         }
     }
 
@@ -56,7 +62,7 @@ public class ChainSimulator : ModSystem {
     }
 
     public override void OnWorldLoad() {
-        CreateChain(new Vector2(33800.0f, 4200.0f), new Vector2(34120.0f, 4200.0f));
+        CreateChain(new Vector2(33800.0f, 4000.0f), new Vector2(34120.0f, 4200.0f));
         startTime = Stopwatch.GetTimestamp();
         stepCount = 0;
     }
@@ -67,11 +73,12 @@ public class ChainSimulator : ModSystem {
         Main.spriteBatch.Begin(SpriteSortMode.BackToFront, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer,
             null, Matrix.CreateTranslation(-Main.screenPosition.X, -Main.screenPosition.Y, 0.0f) * Main.GameViewMatrix.TransformationMatrix);
 
-        for (int i = 0; i < links.Length - 1; i++) {
+        for (int i = 0; i < links.Length; i++) {
             bool isParallel = i % 2 == 0;
             float layerDepth = (isParallel ? i + 1.0f : i - 1.0f) / links.Length;
+            Link next = i == links.Length - 1 ? links[i - 1] : links[i + 1];
 
-            links[i].Draw(isParallel ? parallelLinkTexture.Value : orthogonalLinkTexture.Value, links[i + 1], layerDepth);
+            links[i].Draw(isParallel ? parallelLinkTexture.Value : orthogonalLinkTexture.Value, next, layerDepth);
         }
 
         Main.spriteBatch.End();

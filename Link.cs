@@ -5,32 +5,37 @@ using Terraria;
 
 namespace Chained;
 
-public class Link(Vector2 position) {
+public class Link(KinematicQuantities kinematicQuantities) {
     private const float WIDTH = 32.0f;
-    private Vector2 position = position;
-    private Vector2 velocity = Vector2.Zero;
+    private readonly KinematicQuantities kinematicQuantities = kinematicQuantities;
 
     public void StepVelocity(Link? previous, Link? next) {
-        const float dragConstant = 0.004f;
-        Vector2 dragAcceleration = velocity * -dragConstant;
-        Vector2 gravitationalAcceleration = new(0.0f, 0.0085f);
+        bool isPlayer = kinematicQuantities is PlayerKinematicQuantities;
+        float dragConstant = isPlayer ? 0.0f : 0.07f;
+        Vector2 dragAcceleration = Velocity * -dragConstant;
+        Vector2 gravitationalAcceleration = isPlayer ? Vector2.Zero : new(0.0f, 0.08f);
         Vector2 netAcceleration = AccelerationFrom(previous) + AccelerationFrom(next) + dragAcceleration + gravitationalAcceleration;
-        Vector2 newVelocity = velocity + netAcceleration;
+
+        if (isPlayer) {
+            netAcceleration *= 0.0f;
+        }
+
+        Vector2 newVelocity = Velocity + netAcceleration;
         const float maxSpeed = 8.0f;
 
-        velocity = newVelocity.Length() > maxSpeed ? newVelocity.SafeNormalize(Vector2.Zero) * maxSpeed : newVelocity;
+        Velocity = newVelocity.Length() > maxSpeed ? newVelocity.SafeNormalize(Vector2.Zero) * maxSpeed : newVelocity;
     }
 
     public void StepPosition() {
-        position += velocity;
+        Position += Velocity;
     }
 
     public void Draw(Texture2D texture, Link next, float layerDepth) {
         float height = texture.Height * (WIDTH / texture.Width);
-        Rectangle bounds = new((int) position.X, (int) position.Y, (int) WIDTH, (int) height);
-        Color color = Lighting.GetColor(position.ToTileCoordinates());
-        float rotation = position.AngleTo(next.position);
-        Vector2 origin = new(texture.Width / 3.0f, texture.Height / 2.0f);
+        Rectangle bounds = new((int) Position.X, (int) Position.Y, (int) WIDTH, (int) height);
+        Color color = Lighting.GetColor(Position.ToTileCoordinates());
+        float rotation = Position.AngleTo(next.Position);
+        Vector2 origin = new(texture.Width / 2.0f, texture.Height / 2.0f);
 
         Main.spriteBatch.Draw(texture, bounds, null, color, rotation, origin, SpriteEffects.None, layerDepth);
     }
@@ -41,9 +46,12 @@ public class Link(Vector2 position) {
         }
 
         const float activationDistance = WIDTH / 2.0f;
-        float pixelsPastActivationDistance = Math.Max(0.0f, position.Distance(link.position) - activationDistance);
-        const float accelerationPerPixel = 0.05f;
+        float pixelsPastActivationDistance = Math.Max(0.0f, Position.Distance(link.Position) - activationDistance);
+        const float accelerationPerPixel = 0.2f;
         float acceleration = pixelsPastActivationDistance * accelerationPerPixel;
-        return (link.position - position).SafeNormalize(Vector2.Zero) * acceleration;
+        return (link.Position - Position).SafeNormalize(Vector2.Zero) * acceleration;
     }
+
+    private Vector2 Position { get => kinematicQuantities.Position; set => kinematicQuantities.Position = value; }
+    private Vector2 Velocity { get => kinematicQuantities.Velocity; set => kinematicQuantities.Velocity = value; }
 }
