@@ -26,11 +26,13 @@ public class ChainSimulator : ModSystem {
             float t = i * step;
             float x = startPosition.X + ((endPosition.X - startPosition.X) * t);
             float y = startPosition.Y + ((endPosition.Y - startPosition.Y) * t);
+            bool isParallel = i % 2 == 0;
+            LinkTexture texture = new(isParallel ? parallelLinkTexture.Value : orthogonalLinkTexture.Value);
 
             KinematicQuantities kinematicQuantities = i == count - 1 ? new PlayerKinematicQuantities(Main.LocalPlayer) :
                 new KinematicQuantities(new Vector2(x, y));
 
-            links[i] = new Link(kinematicQuantities);
+            links[i] = new Link(texture, kinematicQuantities);
 
             if (i == count - 1) {
                 playerLink = links[i];
@@ -52,8 +54,12 @@ public class ChainSimulator : ModSystem {
             Main.LocalPlayer.velocity += playerLink.Velocity * (greatestOverextendedRatio - threshold) / (1.0f - threshold);
         }
 
+        for (int i = 1; i < links.Length; i++) {
+            links[i].StepPosition(links[i - 1], i == links.Length - 1 ? null : links[i + 1]);
+        }
+
         foreach (Link link in links) {
-            link.StepPosition();
+            link.ResolveCollisions();
         }
 
         stepCount++;
@@ -76,7 +82,8 @@ public class ChainSimulator : ModSystem {
     }
 
     public override void OnWorldLoad() {
-        CreateChain(new Vector2(33800.0f, 4000.0f), new Vector2(34120.0f, 4200.0f));
+        Vector2 spawn = new Vector2(Main.spawnTileX, Main.spawnTileY).ToWorldCoordinates();
+        CreateChain(spawn - new Vector2(0.0f, 240.0f), spawn);
         startTime = Stopwatch.GetTimestamp();
         stepCount = 0;
     }
@@ -93,7 +100,7 @@ public class ChainSimulator : ModSystem {
             Link previous = i == 0 ? null : links[i - 1];
             Link next = i == links.Length - 1 ? null : links[i + 1];
 
-            links[i].Draw(isParallel ? parallelLinkTexture.Value : orthogonalLinkTexture.Value, previous, next, layerDepth);
+            links[i].Draw(previous, next, layerDepth);
         }
 
         Main.spriteBatch.End();
