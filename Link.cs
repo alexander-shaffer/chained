@@ -1,26 +1,39 @@
 using System;
+using System.IO;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using Terraria.ModLoader;
 
 namespace Chained;
 
-public class Link(LinkTexture texture, KinematicQuantities kinematicQuantities) {
-    private const float MAX_DISTANCE_OVEREXTENDED = LinkTexture.SCALED_WIDTH * 0.35f;
-    private readonly LinkTexture texture = texture;
+public class Link(bool isParallel, KinematicQuantities kinematicQuantities) {
+    private const float WIDTH = 32.0f;
+    private const float MAX_DISTANCE_OVEREXTENDED = WIDTH * 0.35f;
     private readonly KinematicQuantities kinematicQuantities = kinematicQuantities;
     private float rotation = 0.0f;
 
-    private Vector2 Position { get => kinematicQuantities.Position; set => kinematicQuantities.Position = value; }
     public Vector2 Velocity { get => kinematicQuantities.Velocity; private set => kinematicQuantities.Velocity = value; }
+    private Vector2 Position { get => kinematicQuantities.Position; set => kinematicQuantities.Position = value; }
+    private float Height { get => isParallel ? 24.0f : 8.0f; }
+
+    public void WriteTo(ModPacket packet) {
+        packet.Write(rotation);
+        packet.WriteVector2(Position);
+    }
+
+    public void ReadFrom(BinaryReader binaryReader) {
+        rotation = binaryReader.ReadSingle();
+        Position = binaryReader.ReadVector2();
+    }
 
     public float StepVelocity(Link? previous, Link? next) {
         bool isPlayer = kinematicQuantities is PlayerKinematicQuantities;
         Vector2 netAcceleration = AccelerationFrom(previous) + AccelerationFrom(next);
 
         if (!isPlayer) {
-            const float dragConstant = 0.07f;
+            const float dragConstant = 0.14f;
             Vector2 dragAcceleration = Velocity * -dragConstant;
             Vector2 gravitationalAcceleration = new(0.0f, 0.08f);
 
@@ -28,7 +41,7 @@ public class Link(LinkTexture texture, KinematicQuantities kinematicQuantities) 
         }
 
         Vector2 newVelocity = isPlayer ? netAcceleration : Velocity + netAcceleration;
-        const float maxSpeed = 8.0f;
+        const float maxSpeed = 4.0f;
 
         Velocity = newVelocity.Length() > maxSpeed ? newVelocity.SafeNormalize(Vector2.Zero) * maxSpeed : newVelocity;
         return OverextendedRatio(previous, next);
@@ -58,8 +71,8 @@ public class Link(LinkTexture texture, KinematicQuantities kinematicQuantities) 
         }
     }
 
-    public void Draw(Link? previous, Link? next, float layerDepth) {
-        Rectangle bounds = new((int) Position.X, (int) Position.Y, (int) LinkTexture.SCALED_WIDTH, (int) texture.scaledHeight);
+    public void Draw(Texture2D texture, Link? previous, Link? next, float layerDepth) {
+        Rectangle bounds = new((int) Position.X, (int) Position.Y, (int) WIDTH, (int) Height);
         float overextendedRatio = OverextendedRatio(previous, next);
         Color color = Lighting.GetColor(Position.ToTileCoordinates()).MultiplyRGB(new(1.0f, 1.0f - overextendedRatio, 1.0f - overextendedRatio));
         Vector2 origin = new(texture.Width / 2.0f, texture.Height / 2.0f);
@@ -68,7 +81,7 @@ public class Link(LinkTexture texture, KinematicQuantities kinematicQuantities) 
     }
 
     private float DistanceOverextended(Link? link) {
-        return link == null ? 0.0f : Math.Max(0.0f, Position.Distance(link.Position) - (LinkTexture.SCALED_WIDTH / 2.0f));
+        return link == null ? 0.0f : Math.Max(0.0f, Position.Distance(link.Position) - (WIDTH / 2.0f));
     }
 
     private float OverextendedRatio(Link? previous, Link? next) {
@@ -103,8 +116,8 @@ public class Link(LinkTexture texture, KinematicQuantities kinematicQuantities) 
     }
 
     private (Vector2[] vertices, Vector2 min, Vector2 max) VerticesAndBoundingBox() {
-        Vector2 topLeft = Position - new Vector2(LinkTexture.SCALED_WIDTH / 2.0f, texture.scaledHeight / 2.0f);
-        Vector2[] vertices = VerticesOfRectangle(topLeft, LinkTexture.SCALED_WIDTH, texture.scaledHeight);
+        Vector2 topLeft = Position - new Vector2(WIDTH / 2.0f, Height / 2.0f);
+        Vector2[] vertices = VerticesOfRectangle(topLeft, WIDTH, Height);
         Vector2 min = new(float.MaxValue, float.MaxValue);
         Vector2 max = new(float.MinValue, float.MinValue);
 
