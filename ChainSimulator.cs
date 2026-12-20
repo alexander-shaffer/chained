@@ -1,4 +1,4 @@
-using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -8,108 +8,120 @@ using Terraria.ModLoader;
 namespace Chained;
 
 public class ChainSimulator : ModSystem {
-    private int previousPlayerCount = 0;
-    private long lastClientNotificationTime = 0;
-    private Link[] links = [];
-    private Link[] playerLinks = [];
+    private int playerCount = 0;
+    private long lastClientSyncTime = 0;
+    private ServerLink[] links = [];
+    private bool isLoop = false;
     private long simulationStartTime = 0;
     private int stepCount = 0;
 
-    public override void PreUpdateWorld() {
+    public override void PostUpdatePlayers() {
         if (Main.netMode != NetmodeID.Server) {
             return;
         }
 
-        int playerCount = 0;
+        List<Player> players = [];
 
-        foreach (Player _ in Main.ActivePlayers) {
-            playerCount++;
+        foreach (Player player in Main.ActivePlayers) {
+            players.Add(player);
         }
 
-        if (playerCount != previousPlayerCount) {
-            CreateChain(playerCount);
-            previousPlayerCount = playerCount;
+        if (players.Count != playerCount) {
+            playerCount = players.Count;
+            CreateChain(players);
+
+            const bool isNewChain = true;
+            SyncClients(isNewChain);
+
+            simulationStartTime = Stopwatch.GetTimestamp();
+            stepCount = 0;
         }
 
         Simulate();
 
         const double secondsPerNotification = 1.0 / 20.0;
 
-        if (Stopwatch.GetElapsedTime(lastClientNotificationTime).TotalSeconds > secondsPerNotification) {
-            Message.updateLinks.Send(links);
-            lastClientNotificationTime = Stopwatch.GetTimestamp();
+        if (Stopwatch.GetElapsedTime(lastClientSyncTime).TotalSeconds > secondsPerNotification) {
+            SyncClients();
+            lastClientSyncTime = Stopwatch.GetTimestamp();
         }
     }
 
-    private void CreateChain(int playerCount) {
+    private void CreateChain(List<Player> players) {
         const int minPlayerCount = 2;
+        isLoop = playerCount > minPlayerCount;
 
         if (playerCount < minPlayerCount) {
+            links = [];
             return;
         }
 
         const int linksPerEdge = 15;
-        bool hasMinPlayers = playerCount == minPlayerCount;
-        int edgeCount = hasMinPlayers ? 1 : playerCount;
-        int linkCount = linksPerEdge * edgeCount;
+        int edgeCount = isLoop ? playerCount : 1;
         int linkIndex = 0;
 
-        links = new Link[linkCount];
-        playerLinks = new Link[playerCount];
+        links = new ServerLink[linksPerEdge * edgeCount];
 
         for (int playerIndex = 0; playerIndex < edgeCount; playerIndex++) {
-            Player currentPlayer = Main.player[playerIndex];
-            Player nextPlayer = Main.player[(playerIndex + 1) % playerCount];
+            Player currentPlayer = players[playerIndex];
+            Player nextPlayer = players[(playerIndex + 1) % playerCount];
             Vector2 edgeStart = currentPlayer.Center;
             Vector2 edgeEnd = nextPlayer.Center;
 
             for (int i = 0; i < linksPerEdge; i++) {
                 bool isParallel = linkIndex % 2 == 0;
                 bool isLinkCurrentPlayer = i == 0;
-                bool isLinkNextPlayer = hasMinPlayers && i == linksPerEdge - 1;
+                bool isLinkNextPlayer = !isLoop && i == linksPerEdge - 1;
+                ServerLink link;
 
                 if (isLinkCurrentPlayer || isLinkNextPlayer) {
-                    PlayerKinematicQuantities kinematicQuantities = new(isLinkCurrentPlayer ? currentPlayer : nextPlayer);
-                    playerLinks[playerIndex + isLinkNextPlayer.ToInt()] = links[linkIndex] = new Link(isParallel, kinematicQuantities);
-                }
-                else {
+                    Player player = isLinkCurrentPlayer ? currentPlayer : nextPlayer;
+                    link = new ServerLink(isParallel, player, player.Center);
+                } else {
                     const float tStep = 1.0f / linksPerEdge;
                     float t = i * tStep;
                     Vector2 linkPosition = edgeStart + ((edgeEnd - edgeStart) * t);
 
-                    links[linkIndex] = new Link(isParallel, new KinematicQuantities(linkPosition));
+                    link = new ServerLink(isParallel, null, linkPosition);
                 }
 
+                Link.Insert(links, link, linkIndex, isLoop);
                 linkIndex++;
             }
         }
-
-        simulationStartTime = Stopwatch.GetTimestamp();
-        stepCount = 0;
-        Message.newChain.Send(linkCount);
     }
 
-    private void Step() {
-        float greatestOverextendedRatio = 0.0f;
+    private void SyncClients(bool isNewChain = false) {
+        ModPacket packet = Mod.GetPacket();
 
-        for (int i = 1; i < links.Length; i++) {
-            float overextendedRatio = links[i].StepVelocity(links[i - 1], i == links.Length - 1 ? null : links[i + 1]);
-            greatestOverextendedRatio = Math.Max(greatestOverextendedRatio, overextendedRatio);
+        packet.Write(isNewChain);
+
+        if (isNewChain) {
+            packet.Write(isLoop);
+            packet.Write(links.Length);
         }
 
-        const float threshold = 0.5f;
-
-        if (greatestOverextendedRatio > threshold) {
-            for (int i = 0; i < playerLinks.Length; i++) {
-                Main.player[i].velocity += playerLinks[i].Velocity * (greatestOverextendedRatio - threshold) / (1.0f - threshold);
+        foreach (ServerLink link in links) {
+            if (isNewChain) {
+                link.WriteAsNewClientLink(packet);
+            } else {
+                link.WriteAsExistingClientLink(packet);
             }
         }
 
-        for (int i = 1; i < links.Length; i++) {
-            links[i].StepPosition(links[i - 1], i == links.Length - 1 ? null : links[i + 1]);
+        packet.Send();
+    }
+
+    private void Step() {
+        foreach (ServerLink link in links) {
+            link.StepVelocity();
         }
 
-        foreach (Link link in links) {
+        foreach (ServerLink link in links) {
+            link.StepPosition();
+        }
+
+        foreach (ServerLink link in links) {
             link.ResolveCollisions();
         }
 

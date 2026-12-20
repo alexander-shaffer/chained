@@ -1,9 +1,9 @@
 using System.IO;
-using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using Terraria;
+using Terraria.ID;
 using Terraria.ModLoader;
 
 namespace Chained;
@@ -11,7 +11,7 @@ namespace Chained;
 public class ChainDrawing : ModSystem {
     private Asset<Texture2D> parallelLinkTexture = null;
     private Asset<Texture2D> orthogonalLinkTexture = null;
-    private Link[] links = [];
+    private ClientLink[] links = [];
 
     public override void Load() {
         parallelLinkTexture = Mod.Assets.Request<Texture2D>("Assets/Textures/ParallelLink");
@@ -23,24 +23,49 @@ public class ChainDrawing : ModSystem {
             null, Matrix.CreateTranslation(-Main.screenPosition.X, -Main.screenPosition.Y, 0.0f) * Main.GameViewMatrix.TransformationMatrix);
 
         for (int i = 0; i < links.Length; i++) {
-            bool isParallel = i % 2 == 0;
-            float layerDepth = (isParallel ? i + 1.0f : i - 1.0f) / links.Length;
-            Link previous = i == 0 ? null : links[i - 1];
-            Link next = i == links.Length - 1 ? null : links[i + 1];
-
-            links[i].Draw(isParallel ? parallelLinkTexture.Value : orthogonalLinkTexture.Value, previous, next, layerDepth);
+            links[i].Draw(parallelLinkTexture.Value, orthogonalLinkTexture.Value, i, links.Length);
         }
 
         Main.spriteBatch.End();
     }
 
-    public void ResetLinks(int linkCount) {
-        links = [.. Enumerable.Range(0, linkCount).Select(i => new Link(i % 2 == 0, new KinematicQuantities(Vector2.Zero)))];
+    public override void PostUpdatePlayers() {
+        foreach (Player player in Main.ActivePlayers) {
+            if (player.whoAmI != Main.myPlayer) {
+                player.gfxOffY = 0.0f;
+            }
+        }
+
+        if (Main.netMode != NetmodeID.MultiplayerClient) {
+            return;
+        }
+
+        foreach (ClientLink link in links) {
+            link.UpdatePlayerPosition();
+        }
+
+        ModPacket packet = Mod.GetPacket();
+
+        packet.WriteVector2(Main.LocalPlayer.position);
+        packet.WriteVector2(Main.LocalPlayer.velocity);
     }
 
-    public void UpdateLinks(BinaryReader reader) {
-        foreach (Link link in links) {
-            link.ReadFrom(reader);
+    public void SyncWithServer(BinaryReader reader) {
+        bool isNewChain = reader.ReadBoolean();
+
+        if (isNewChain) {
+            bool isLoop = reader.ReadBoolean();
+            links = new ClientLink[reader.ReadInt32()];
+
+            for (int i = 0; i < links.Length; i++) {
+                Link.Insert(links, new ClientLink(reader), i, isLoop);
+            }
+
+            return;
+        }
+
+        foreach (ClientLink link in links) {
+            link.Sync(reader);
         }
     }
 }
