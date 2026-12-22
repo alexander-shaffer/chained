@@ -46,4 +46,10 @@ public class Link {
     protected float DistanceOverextended(Link? link) {
         return link == null ? 0.0f : Math.Max(0.0f, Position.Distance(link.Position) - (WIDTH / 2.0f));
     }
+
+    protected float OverextendedRatio() {
+        const float maxDistanceOverextended = WIDTH * 0.35f;
+        float greatestDistanceOverextended = Math.Max(DistanceOverextended(Previous), DistanceOverextended(Next));
+        return Math.Min(greatestDistanceOverextended / maxDistanceOverextended, 1.0f);
+    }
 }

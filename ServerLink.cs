@@ -16,21 +16,29 @@ public class ServerLink : Link {
     }
 
     public void StepVelocity() {
-        if (Player != null) {
-            return;
-        }
-
         const float dragConstant = 0.14f;
         Vector2 dragAcceleration = Velocity * -dragConstant;
-        Vector2 gravitationalAcceleration = new(0.0f, 0.08f);
+        Vector2 gravitationalAcceleration = Player == null ? new(0.0f, 0.08f) : Vector2.Zero;
         Vector2 netAcceleration = AccelerationFrom(Previous) + AccelerationFrom(Next) + dragAcceleration + gravitationalAcceleration;
         Vector2 newVelocity = Velocity + netAcceleration;
         const float maxSpeed = 4.0f;
 
         Velocity = newVelocity.Length() > maxSpeed ? newVelocity.SafeNormalize(Vector2.Zero) * maxSpeed : newVelocity;
+
+        if (Player == null) {
+            return;
+        }
+
+        float overextendedRatio = OverextendedRatio();
+        const float threshold = 0.5f;
+
+        if (overextendedRatio > threshold) {
+            Player.velocity += Velocity * (overextendedRatio - threshold) / (1.0f - threshold);
+        }
     }
 
     public void StepPosition() {
+        Player?.gfxOffY = 0.0f;
         Position = Player == null ? Position + Velocity : Player.VisualPosition + new Vector2(Player.width / 2.0f, Player.height / 2.0f);
         Rotation = AngleBetween();
     }

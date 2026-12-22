@@ -1,4 +1,3 @@
-using System;
 using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -7,8 +6,6 @@ using Terraria;
 namespace Chained;
 
 public class ClientLink : Link {
-    private const float MAX_DISTANCE_OVEREXTENDED = WIDTH * 0.35f;
-
     public ClientLink(BinaryReader reader) {
         IsParallel = reader.ReadBoolean();
 
@@ -35,22 +32,15 @@ public class ClientLink : Link {
         float layerDepth = (IsParallel ? index + 1.0f : index - 1.0f) / linkCount;
 
         Main.spriteBatch.Draw(texture, bounds, null, color, Rotation, origin, SpriteEffects.None, layerDepth);
-        const float threshold = 0.5f;
-
-        // if (Player != null && Player.whoAmI == Main.myPlayer && overextendedRatio > threshold) {
-        //     Vector2 acceleration = AccelerationFrom(previous) + AccelerationFrom(next);
-        //     Player.velocity += acceleration * (overextendedRatio - threshold) / (1.0f - threshold);
-        // }
     }
 
     public void UpdatePlayerPosition() {
-        if (Player != null && Player.whoAmI != Main.myPlayer) {
-            Player.position = Position - new Vector2(Player.width / 2.0f, Player.height / 2.0f);
+        if (Player == null) {
+            return;
         }
-    }
 
-    private float OverextendedRatio() {
-        float greatestDistanceOverextended = Math.Max(DistanceOverextended(Previous), DistanceOverextended(Next));
-        return Math.Min(greatestDistanceOverextended / MAX_DISTANCE_OVEREXTENDED, 1.0f);
+        Player.position = Position - new Vector2(Player.width / 2.0f, Player.height / 2.0f);
+        Player.velocity = Vector2.Zero;
+        Player.gfxOffY = 0.0f;
     }
 }
