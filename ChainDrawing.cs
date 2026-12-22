@@ -16,27 +16,26 @@ public class ChainDrawing : ModSystem {
     public override void Load() {
         parallelLinkTexture = Mod.Assets.Request<Texture2D>("Assets/Textures/ParallelLink");
 		orthogonalLinkTexture = Mod.Assets.Request<Texture2D>("Assets/Textures/OrthogonalLink");
-		On_MessageBuffer.GetData += OnGetData;
+
+		if (Main.netMode == NetmodeID.Server) {
+			On_MessageBuffer.GetData += OnGetData;
+		}
 	}
 
     public override void Unload() {
-		On_MessageBuffer.GetData -= OnGetData;
+		if (Main.netMode == NetmodeID.Server) {
+			On_MessageBuffer.GetData -= OnGetData;
+		}
     }
 
     private void OnGetData(On_MessageBuffer.orig_GetData orig, MessageBuffer self, int start, int length, out int messageType) {
-		Player player = null;
-		Vector2 originalPosition = Vector2.Zero;
-		Vector2 originalVelocity = Vector2.Zero;
-
-		if (Main.netMode == NetmodeID.Server) {
-			player = Main.player[self.whoAmI];
-			originalPosition = player.position;
-			originalVelocity = player.velocity;
-		}
+		Player player = Main.player[self.whoAmI];
+		Vector2 originalPosition = player.position;
+		Vector2 originalVelocity = player.velocity;
 
 		orig(self, start, length, out messageType);
 
-        if (Main.netMode == NetmodeID.Server && messageType == MessageID.PlayerControls) {
+        if (messageType == MessageID.PlayerControls) {
 			player.position = originalPosition;
 			player.velocity = originalVelocity;
 		}
@@ -54,12 +53,10 @@ public class ChainDrawing : ModSystem {
     }
 
     public override void PostUpdatePlayers() {
-        if (Main.netMode != NetmodeID.MultiplayerClient) {
-            return;
-        }
-
-        foreach (ClientLink link in links) {
-            link.UpdatePlayerPosition();
+        if (Main.netMode == NetmodeID.MultiplayerClient) {
+            foreach (ClientLink link in links) {
+            	link.UpdatePlayerPosition();
+        	}
         }
     }
 
